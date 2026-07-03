@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	cfgpkg "github.com/clawdbot/clawdbot/internal/clawdbot/config"
 	"github.com/clawdbot/clawdbot/internal/clawdbot/repo"
 	"github.com/clawdbot/clawdbot/internal/clawdbot/version"
 )
@@ -52,6 +53,9 @@ type statusReport struct {
 	Version        string    `json:"version"`
 	Root           string    `json:"root"`
 	Module         string    `json:"module"`
+	StateDir       string    `json:"stateDir"`
+	ConfigPath     string    `json:"configPath"`
+	Gateway        string    `json:"gateway"`
 	PortedCommands []string  `json:"portedCommands"`
 	Repository     repo.Info `json:"repository"`
 }
@@ -75,13 +79,17 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 		return exitOK
 	case "status":
 		return runStatus(args[1:], stdout, stderr)
+	case "onboard":
+		return runOnboard(args[1:], stdout, stderr)
+	case "config":
+		return runConfig(args[1:], stdout, stderr)
 	case "doctor":
 		return runDoctor(args[1:], stdout, stderr)
 	case "repo-info":
 		return runRepoInfo(args[1:], stdout, stderr)
 	case "repo-map":
 		return runRepoMap(args[1:], stdout, stderr)
-	case "agent", "gateway", "onboard", "message", "channels", "plugins", "skills":
+	case "agent", "gateway", "message", "channels", "plugins", "skills":
 		fmt.Fprintf(stderr, "%s is still owned by the TypeScript runtime in this repo.\n", args[0])
 		fmt.Fprintln(stderr, "Use the existing pnpm/npm clawdbot command until this command is ported.")
 		return exitUsage
@@ -100,6 +108,8 @@ Usage:
 Commands:
   version       Print Go runtime version metadata
   status        Summarize the repository and Go port status
+  onboard       Create the default Clawdbot config/workspace
+  config        Print config paths, defaults, or redacted active config
   doctor        Check expected Clawdbot repository paths
   repo-info     Characterize this repository
   repo-map      Render or search a deterministic repository map
@@ -114,6 +124,7 @@ func runStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 	fs := newFlagSet("status", stderr)
 	jsonOut := fs.Bool("json", false, "emit JSON")
 	root := fs.String("root", "", "repository root")
+	stateDir := fs.String("state-dir", "", "override CLAWDBOT_STATE_DIR")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
@@ -121,11 +132,18 @@ func runStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 	if err != nil {
 		return writeError(stderr, err)
 	}
+	cfg, paths, err := cfgpkg.Load(cfgpkg.LoadOptions{Env: commandEnv(*stateDir)})
+	if err != nil {
+		return writeError(stderr, err)
+	}
 	report := statusReport{
 		Version:        version.String(),
 		Root:           snapshot.Root,
 		Module:         "github.com/clawdbot/clawdbot",
-		PortedCommands: []string{"version", "status", "doctor", "repo-info", "repo-map"},
+		StateDir:       paths.StateDir,
+		ConfigPath:     paths.ConfigPath,
+		Gateway:        fmt.Sprintf("%s:%d", cfg.Gateway.Host, cfg.Gateway.Port),
+		PortedCommands: []string{"version", "status", "onboard", "config", "doctor", "repo-info", "repo-map"},
 		Repository:     repo.Analyze(snapshot),
 	}
 	if *jsonOut {
@@ -134,9 +152,115 @@ func runStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Clawdbot Go runtime: %s\n", report.Version)
 	fmt.Fprintf(stdout, "Root: %s\n", report.Root)
 	fmt.Fprintf(stdout, "Module: %s\n", report.Module)
+	fmt.Fprintf(stdout, "State dir: %s\n", report.StateDir)
+	fmt.Fprintf(stdout, "Config: %s\n", report.ConfigPath)
+	fmt.Fprintf(stdout, "Gateway: %s\n", report.Gateway)
 	fmt.Fprintf(stdout, "Ported commands: %s\n\n", strings.Join(report.PortedCommands, ", "))
 	fmt.Fprint(stdout, repo.FormatInfo(report.Repository))
 	return exitOK
+}
+
+func runOnboard(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("onboard", stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	dryRun := fs.Bool("dry-run", false, "print target paths without writing")
+	overwrite := fs.Bool("overwrite", false, "overwrite an existing config")
+	stateDir := fs.String("state-dir", "", "override CLAWDBOT_STATE_DIR")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	env := commandEnv(*stateDir)
+	if *dryRun {
+		paths, err := cfgpkg.ResolvePaths(env)
+		if err != nil {
+			return writeError(stderr, err)
+		}
+		if *jsonOut {
+			return writeJSON(stdout, paths)
+		}
+		fmt.Fprintf(stdout, "State dir: %s\n", paths.StateDir)
+		fmt.Fprintf(stdout, "Config: %s\n", paths.ConfigPath)
+		fmt.Fprintf(stdout, "Workspace: %s\n", paths.WorkspaceDir)
+		return exitOK
+	}
+
+	paths, created, err := cfgpkg.EnsureDefaults(cfgpkg.SaveOptions{Env: env, Overwrite: *overwrite})
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	if *jsonOut {
+		return writeJSON(stdout, struct {
+			cfgpkg.Paths
+			Created bool `json:"created"`
+		}{Paths: paths, Created: created})
+	}
+	if created {
+		fmt.Fprintln(stdout, "Created Clawdbot Go config and workspace.")
+	} else {
+		fmt.Fprintln(stdout, "Clawdbot config already exists; left it unchanged.")
+	}
+	fmt.Fprintf(stdout, "Config: %s\n", paths.ConfigPath)
+	fmt.Fprintf(stdout, "Workspace: %s\n", paths.WorkspaceDir)
+	return exitOK
+}
+
+func runConfig(args []string, stdout io.Writer, stderr io.Writer) int {
+	if len(args) == 0 {
+		args = []string{"path"}
+	}
+	subcommand := args[0]
+	fs := newFlagSet("config "+subcommand, stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	stateDir := fs.String("state-dir", "", "override CLAWDBOT_STATE_DIR")
+	if err := fs.Parse(args[1:]); err != nil {
+		return exitUsage
+	}
+	env := commandEnv(*stateDir)
+	switch subcommand {
+	case "path", "paths":
+		paths, err := cfgpkg.ResolvePaths(env)
+		if err != nil {
+			return writeError(stderr, err)
+		}
+		if *jsonOut || subcommand == "paths" {
+			return writeJSON(stdout, paths)
+		}
+		fmt.Fprintln(stdout, paths.ConfigPath)
+		return exitOK
+	case "default":
+		paths, err := cfgpkg.ResolvePaths(env)
+		if err != nil {
+			return writeError(stderr, err)
+		}
+		cfg := cfgpkg.Redacted(cfgpkg.DefaultConfig(paths))
+		if *jsonOut {
+			return writeJSON(stdout, cfg)
+		}
+		fmt.Fprintf(stdout, "Gateway: %s:%d\n", cfg.Gateway.Host, cfg.Gateway.Port)
+		fmt.Fprintf(stdout, "Workspace: %s\n", cfg.Agents.Defaults.Workspace)
+		fmt.Fprintf(stdout, "Model: %s\n", cfg.Agents.Defaults.ModelName)
+		return exitOK
+	case "show":
+		cfg, paths, err := cfgpkg.Load(cfgpkg.LoadOptions{Env: env})
+		if err != nil {
+			return writeError(stderr, err)
+		}
+		cfg = cfgpkg.Redacted(cfg)
+		if *jsonOut {
+			return writeJSON(stdout, struct {
+				Config cfgpkg.Config `json:"config"`
+				Paths  cfgpkg.Paths  `json:"paths"`
+			}{Config: cfg, Paths: paths})
+		}
+		fmt.Fprintf(stdout, "Config: %s\n", paths.ConfigPath)
+		fmt.Fprintf(stdout, "Gateway: %s:%d\n", cfg.Gateway.Host, cfg.Gateway.Port)
+		fmt.Fprintf(stdout, "Workspace: %s\n", cfg.Agents.Defaults.Workspace)
+		fmt.Fprintf(stdout, "Model: %s\n", cfg.Agents.Defaults.ModelName)
+		return exitOK
+	default:
+		fmt.Fprintf(stderr, "unknown config subcommand %q\n", subcommand)
+		return exitUsage
+	}
 }
 
 func runDoctor(args []string, stdout io.Writer, stderr io.Writer) int {
@@ -273,4 +397,12 @@ func writeJSON(stdout io.Writer, value any) int {
 func writeError(stderr io.Writer, err error) int {
 	fmt.Fprintln(stderr, err.Error())
 	return exitError
+}
+
+func commandEnv(stateDir string) map[string]string {
+	env := cfgpkg.Environ()
+	if strings.TrimSpace(stateDir) != "" {
+		env["CLAWDBOT_STATE_DIR"] = stateDir
+	}
+	return env
 }
