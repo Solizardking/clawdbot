@@ -101,6 +101,98 @@ func TestRunGatewayStatus(t *testing.T) {
 	}
 }
 
+func TestRunSkillsListAndShow(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "skills/catalog.json", `[
+  {"slug":"demo","name":"Demo Skill","description":"Demo description","category":"Testing"}
+]`)
+	writeFile(t, root, "skills/demo/SKILL.md", "---\ndescription: fallback\n---\n# Demo\n")
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"skills", "list", "--root", root, "--query", "demo"}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("list code=%d stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "demo") || !strings.Contains(stdout.String(), "Testing") {
+		t.Fatalf("list output=%q", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"skills", "show", "--root", root, "demo"}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("show code=%d stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Demo Skill") {
+		t.Fatalf("show output=%q", stdout.String())
+	}
+}
+
+func TestRunSkillsCategories(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "skills/demo/SKILL.md", "---\ncategory: Testing\ndescription: Demo\n---\n# Demo\n")
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"skills", "categories", "--root", root}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+	if strings.TrimSpace(stdout.String()) != "Testing" {
+		t.Fatalf("categories output=%q", stdout.String())
+	}
+}
+
+func TestRunPluginsListAndShow(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "extensions/telegram/clawdbot.plugin.json", `{
+  "id": "telegram",
+  "channels": ["telegram"],
+  "configSchema": {"type": "object"}
+}`)
+	writeFile(t, root, "extensions/telegram/package.json", `{
+  "name": "@clawdbot/telegram",
+  "version": "2026.1.22",
+  "description": "Telegram channel"
+}`)
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"plugins", "list", "--root", root, "--channel", "telegram"}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("list code=%d stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "telegram") || !strings.Contains(stdout.String(), "channel") {
+		t.Fatalf("list output=%q", stdout.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	code = Run([]string{"plugins", "show", "--root", root, "telegram"}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("show code=%d stderr=%q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "Telegram") || !strings.Contains(stdout.String(), "Channels: telegram") {
+		t.Fatalf("show output=%q", stdout.String())
+	}
+}
+
+func TestRunPluginsChannels(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "extensions/slack/clawdbot.plugin.json", `{"id":"slack","channels":["slack"]}`)
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"plugins", "channels", "--root", root}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+	if strings.TrimSpace(stdout.String()) != "slack" {
+		t.Fatalf("channels output=%q", stdout.String())
+	}
+}
+
 func TestRunOnboardCreatesConfig(t *testing.T) {
 	state := t.TempDir()
 	var stdout bytes.Buffer
