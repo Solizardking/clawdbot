@@ -1,16 +1,19 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 
 	cfgpkg "github.com/clawdbot/clawdbot/internal/clawdbot/config"
+	gatewaypkg "github.com/clawdbot/clawdbot/internal/clawdbot/gateway"
 	"github.com/clawdbot/clawdbot/internal/clawdbot/repo"
 	"github.com/clawdbot/clawdbot/internal/clawdbot/version"
 )
@@ -79,6 +82,10 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 		return exitOK
 	case "status":
 		return runStatus(args[1:], stdout, stderr)
+	case "health":
+		return runHealth(args[1:], stdout, stderr)
+	case "gateway":
+		return runGateway(args[1:], stdout, stderr)
 	case "onboard":
 		return runOnboard(args[1:], stdout, stderr)
 	case "config":
@@ -89,7 +96,7 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 		return runRepoInfo(args[1:], stdout, stderr)
 	case "repo-map":
 		return runRepoMap(args[1:], stdout, stderr)
-	case "agent", "gateway", "message", "channels", "plugins", "skills":
+	case "agent", "message", "channels", "plugins", "skills":
 		fmt.Fprintf(stderr, "%s is still owned by the TypeScript runtime in this repo.\n", args[0])
 		fmt.Fprintln(stderr, "Use the existing pnpm/npm clawdbot command until this command is ported.")
 		return exitUsage
@@ -108,6 +115,8 @@ Usage:
 Commands:
   version       Print Go runtime version metadata
   status        Summarize the repository and Go port status
+  health        Print local Go runtime health
+  gateway       Start or inspect the Go HTTP gateway
   onboard       Create the default Clawdbot config/workspace
   config        Print config paths, defaults, or redacted active config
   doctor        Check expected Clawdbot repository paths
@@ -143,7 +152,7 @@ func runStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 		StateDir:       paths.StateDir,
 		ConfigPath:     paths.ConfigPath,
 		Gateway:        fmt.Sprintf("%s:%d", cfg.Gateway.Host, cfg.Gateway.Port),
-		PortedCommands: []string{"version", "status", "onboard", "config", "doctor", "repo-info", "repo-map"},
+		PortedCommands: []string{"version", "status", "health", "gateway", "onboard", "config", "doctor", "repo-info", "repo-map"},
 		Repository:     repo.Analyze(snapshot),
 	}
 	if *jsonOut {
@@ -157,6 +166,132 @@ func runStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Gateway: %s\n", report.Gateway)
 	fmt.Fprintf(stdout, "Ported commands: %s\n\n", strings.Join(report.PortedCommands, ", "))
 	fmt.Fprint(stdout, repo.FormatInfo(report.Repository))
+	return exitOK
+}
+
+func runHealth(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("health", stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	stateDir := fs.String("state-dir", "", "override CLAWDBOT_STATE_DIR")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	cfg, paths, err := cfgpkg.Load(cfgpkg.LoadOptions{Env: commandEnv(*stateDir)})
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	server := gatewaypkg.New(gatewaypkg.Options{
+		Config:  cfg,
+		Paths:   paths,
+		Version: version.String(),
+	})
+	if *jsonOut {
+		return writeJSON(stdout, server.Status(false))
+	}
+	health := server.Health()
+	fmt.Fprintf(stdout, "Status: %s\n", health.Status)
+	fmt.Fprintf(stdout, "Agent: %s\n", health.Agent)
+	fmt.Fprintf(stdout, "Gateway: %s\n", gatewaypkg.Address(cfg.Gateway.Host, cfg.Gateway.Port))
+	fmt.Fprintf(stdout, "Config: %s\n", paths.ConfigPath)
+	return exitOK
+}
+
+func runGateway(args []string, stdout io.Writer, stderr io.Writer) int {
+	mode := "run"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		mode = args[0]
+		args = args[1:]
+	}
+	switch mode {
+	case "run", "serve":
+		return runGatewayServe(args, stdout, stderr)
+	case "status":
+		return runGatewayStatus(args, stdout, stderr)
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, `clawdbot gateway - Go HTTP gateway
+
+Usage:
+  clawdbot gateway [run] [--host <host>] [--port <port>]
+  clawdbot gateway status [--json]
+
+The Go gateway currently exposes HTTP health/control-plane endpoints:
+  /health
+  /api/health
+  /api/status
+  /api/config
+  /api/repo
+`)
+		return exitOK
+	default:
+		fmt.Fprintf(stderr, "unknown gateway subcommand %q\n", mode)
+		return exitUsage
+	}
+}
+
+func runGatewayStatus(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("gateway status", stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	stateDir := fs.String("state-dir", "", "override CLAWDBOT_STATE_DIR")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	cfg, paths, err := cfgpkg.Load(cfgpkg.LoadOptions{Env: commandEnv(*stateDir)})
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	server := gatewaypkg.New(gatewaypkg.Options{
+		Config:  cfg,
+		Paths:   paths,
+		Version: version.String(),
+	})
+	if *jsonOut {
+		return writeJSON(stdout, server.Status(false))
+	}
+	fmt.Fprintf(stdout, "Gateway: %s\n", gatewaypkg.Address(cfg.Gateway.Host, cfg.Gateway.Port))
+	fmt.Fprintf(stdout, "Mode: %s\n", cfg.Gateway.Mode)
+	fmt.Fprintf(stdout, "Config: %s\n", paths.ConfigPath)
+	fmt.Fprintln(stdout, "Endpoints: /health, /api/status, /api/config, /api/repo")
+	return exitOK
+}
+
+func runGatewayServe(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("gateway run", stderr)
+	host := fs.String("host", "", "host/IP to bind")
+	bind := fs.String("bind", "", "bind preset: loopback or lan")
+	port := fs.Int("port", 0, "port to bind")
+	stateDir := fs.String("state-dir", "", "override CLAWDBOT_STATE_DIR")
+	root := fs.String("root", "", "repository root for /api/repo")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	cfg, paths, err := cfgpkg.Load(cfgpkg.LoadOptions{Env: commandEnv(*stateDir)})
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	if *port > 0 {
+		cfg.Gateway.Port = *port
+	}
+	if resolvedHost := resolveGatewayHost(*host, *bind, cfg.Gateway.Host); resolvedHost != "" {
+		cfg.Gateway.Host = resolvedHost
+	}
+	resolvedRoot, err := resolveRoot(*root)
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	server := gatewaypkg.New(gatewaypkg.Options{
+		Config:  cfg,
+		Paths:   paths,
+		Root:    resolvedRoot,
+		Version: version.String(),
+	})
+	addr := gatewaypkg.Address(cfg.Gateway.Host, cfg.Gateway.Port)
+	fmt.Fprintf(stdout, "Starting Clawdbot Go gateway on http://%s\n", addr)
+	fmt.Fprintf(stdout, "Config: %s\n", paths.ConfigPath)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	if err := server.Serve(ctx, addr); err != nil {
+		return writeError(stderr, err)
+	}
 	return exitOK
 }
 
@@ -397,6 +532,23 @@ func writeJSON(stdout io.Writer, value any) int {
 func writeError(stderr io.Writer, err error) int {
 	fmt.Fprintln(stderr, err.Error())
 	return exitError
+}
+
+func resolveGatewayHost(host string, bind string, fallback string) string {
+	host = strings.TrimSpace(host)
+	if host != "" {
+		return host
+	}
+	switch strings.TrimSpace(strings.ToLower(bind)) {
+	case "loopback":
+		return "127.0.0.1"
+	case "lan":
+		return "0.0.0.0"
+	case "":
+		return strings.TrimSpace(fallback)
+	default:
+		return bind
+	}
 }
 
 func commandEnv(stateDir string) map[string]string {
