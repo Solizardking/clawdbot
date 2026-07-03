@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Discord setup help
+    url: https://discord.gg/clawd
+    about: Ask setup and support questions in the community Discord.
+  - name: Documentation
+    url: https://docs.clawd.bot
+    about: Check the user and operator docs before filing an issue.

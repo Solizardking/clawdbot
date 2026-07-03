@@ -177,6 +177,9 @@ temp/
 # Old/duplicate working folders — keep on disk but exclude from git
 extensions copy/
 
+# Local nested checkouts — keep on disk but exclude from the main repo
+dark-ralph/
+
 # Local sessions / user state
 .clawdbot/
 sessions/
