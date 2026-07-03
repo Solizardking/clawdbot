@@ -13,8 +13,10 @@ import (
 	"strings"
 
 	cfgpkg "github.com/clawdbot/clawdbot/internal/clawdbot/config"
+	extensionspkg "github.com/clawdbot/clawdbot/internal/clawdbot/extensions"
 	gatewaypkg "github.com/clawdbot/clawdbot/internal/clawdbot/gateway"
 	"github.com/clawdbot/clawdbot/internal/clawdbot/repo"
+	skillspkg "github.com/clawdbot/clawdbot/internal/clawdbot/skills"
 	"github.com/clawdbot/clawdbot/internal/clawdbot/version"
 )
 
@@ -86,6 +88,10 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 		return runHealth(args[1:], stdout, stderr)
 	case "gateway":
 		return runGateway(args[1:], stdout, stderr)
+	case "skills":
+		return runSkills(args[1:], stdout, stderr)
+	case "plugins":
+		return runPlugins(args[1:], stdout, stderr)
 	case "onboard":
 		return runOnboard(args[1:], stdout, stderr)
 	case "config":
@@ -96,7 +102,7 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 		return runRepoInfo(args[1:], stdout, stderr)
 	case "repo-map":
 		return runRepoMap(args[1:], stdout, stderr)
-	case "agent", "message", "channels", "plugins", "skills":
+	case "agent", "message", "channels":
 		fmt.Fprintf(stderr, "%s is still owned by the TypeScript runtime in this repo.\n", args[0])
 		fmt.Fprintln(stderr, "Use the existing pnpm/npm clawdbot command until this command is ported.")
 		return exitUsage
@@ -117,6 +123,8 @@ Commands:
   status        Summarize the repository and Go port status
   health        Print local Go runtime health
   gateway       Start or inspect the Go HTTP gateway
+  skills        List and inspect bundled skills
+  plugins       List and inspect bundled extension manifests
   onboard       Create the default Clawdbot config/workspace
   config        Print config paths, defaults, or redacted active config
   doctor        Check expected Clawdbot repository paths
@@ -152,7 +160,7 @@ func runStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 		StateDir:       paths.StateDir,
 		ConfigPath:     paths.ConfigPath,
 		Gateway:        fmt.Sprintf("%s:%d", cfg.Gateway.Host, cfg.Gateway.Port),
-		PortedCommands: []string{"version", "status", "health", "gateway", "onboard", "config", "doctor", "repo-info", "repo-map"},
+		PortedCommands: []string{"version", "status", "health", "gateway", "skills", "plugins", "onboard", "config", "doctor", "repo-info", "repo-map"},
 		Repository:     repo.Analyze(snapshot),
 	}
 	if *jsonOut {
@@ -220,6 +228,8 @@ The Go gateway currently exposes HTTP health/control-plane endpoints:
   /api/status
   /api/config
   /api/repo
+  /api/skills
+  /api/plugins
 `)
 		return exitOK
 	default:
@@ -250,7 +260,7 @@ func runGatewayStatus(args []string, stdout io.Writer, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "Gateway: %s\n", gatewaypkg.Address(cfg.Gateway.Host, cfg.Gateway.Port))
 	fmt.Fprintf(stdout, "Mode: %s\n", cfg.Gateway.Mode)
 	fmt.Fprintf(stdout, "Config: %s\n", paths.ConfigPath)
-	fmt.Fprintln(stdout, "Endpoints: /health, /api/status, /api/config, /api/repo")
+	fmt.Fprintln(stdout, "Endpoints: /health, /api/status, /api/config, /api/repo, /api/skills, /api/plugins")
 	return exitOK
 }
 
@@ -291,6 +301,332 @@ func runGatewayServe(args []string, stdout io.Writer, stderr io.Writer) int {
 	defer stop()
 	if err := server.Serve(ctx, addr); err != nil {
 		return writeError(stderr, err)
+	}
+	return exitOK
+}
+
+func runSkills(args []string, stdout io.Writer, stderr io.Writer) int {
+	mode := "list"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		mode = args[0]
+		args = args[1:]
+	}
+	switch mode {
+	case "list", "ls":
+		return runSkillsList(args, stdout, stderr)
+	case "show", "info":
+		return runSkillsShow(args, stdout, stderr)
+	case "categories":
+		return runSkillsCategories(args, stdout, stderr)
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, `clawdbot skills - inspect bundled repo-local skills
+
+Usage:
+  clawdbot skills list [--query <text>] [--category <name>] [--json]
+  clawdbot skills show <slug-or-name> [--json]
+  clawdbot skills categories [--json]
+`)
+		return exitOK
+	default:
+		fmt.Fprintf(stderr, "unknown skills subcommand %q\n", mode)
+		return exitUsage
+	}
+}
+
+func runSkillsList(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("skills list", stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	root := fs.String("root", "", "repository root")
+	query := fs.String("query", "", "filter by query")
+	category := fs.String("category", "", "filter by exact category")
+	limit := fs.Int("limit", 80, "maximum rows to print")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	catalog, err := loadSkillsCatalog(*root)
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	list := skillspkg.Filter(catalog, *query, *category)
+	if *jsonOut {
+		return writeJSON(stdout, struct {
+			Root       string            `json:"root"`
+			SkillsDir  string            `json:"skillsDir"`
+			SkillCount int               `json:"skillCount"`
+			Skills     []skillspkg.Skill `json:"skills"`
+			Categories []string          `json:"categories"`
+		}{
+			Root:       catalog.Root,
+			SkillsDir:  catalog.SkillsDir,
+			SkillCount: len(list),
+			Skills:     list,
+			Categories: catalog.Categories,
+		})
+	}
+	fmt.Fprintf(stdout, "Skills: %d", len(list))
+	if *query != "" {
+		fmt.Fprintf(stdout, " matching %q", *query)
+	}
+	if *category != "" {
+		fmt.Fprintf(stdout, " in %q", *category)
+	}
+	fmt.Fprintln(stdout)
+	if len(list) == 0 {
+		return exitOK
+	}
+	max := *limit
+	if max <= 0 || max > len(list) {
+		max = len(list)
+	}
+	for _, skill := range list[:max] {
+		if skill.Category != "" {
+			fmt.Fprintf(stdout, "%-32s %-28s %s\n", skill.Slug, skill.Category, skill.Description)
+		} else {
+			fmt.Fprintf(stdout, "%-32s %s\n", skill.Slug, skill.Description)
+		}
+	}
+	if max < len(list) {
+		fmt.Fprintf(stdout, "... %d more\n", len(list)-max)
+	}
+	return exitOK
+}
+
+func runSkillsShow(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("skills show", stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	root := fs.String("root", "", "repository root")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprintln(stderr, "skills show requires a slug or name")
+		return exitUsage
+	}
+	catalog, err := loadSkillsCatalog(*root)
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	skill, ok := skillspkg.Find(catalog, fs.Arg(0))
+	if !ok {
+		fmt.Fprintf(stderr, "skill %q not found\n", fs.Arg(0))
+		return exitError
+	}
+	if *jsonOut {
+		return writeJSON(stdout, skill)
+	}
+	fmt.Fprintf(stdout, "Skill: %s\n", skill.Name)
+	fmt.Fprintf(stdout, "Slug: %s\n", skill.Slug)
+	if skill.Category != "" {
+		fmt.Fprintf(stdout, "Category: %s\n", skill.Category)
+	}
+	fmt.Fprintf(stdout, "Description: %s\n", skill.Description)
+	fmt.Fprintf(stdout, "Path: %s\n", skill.FilePath)
+	return exitOK
+}
+
+func runSkillsCategories(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("skills categories", stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	root := fs.String("root", "", "repository root")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	catalog, err := loadSkillsCatalog(*root)
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	if *jsonOut {
+		return writeJSON(stdout, catalog.Categories)
+	}
+	for _, category := range catalog.Categories {
+		fmt.Fprintln(stdout, category)
+	}
+	return exitOK
+}
+
+func runPlugins(args []string, stdout io.Writer, stderr io.Writer) int {
+	mode := "list"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		mode = args[0]
+		args = args[1:]
+	}
+	switch mode {
+	case "list", "ls":
+		return runPluginsList(args, stdout, stderr)
+	case "show", "info":
+		return runPluginsShow(args, stdout, stderr)
+	case "kinds":
+		return runPluginsValues(args, stdout, stderr, "kinds")
+	case "channels":
+		return runPluginsValues(args, stdout, stderr, "channels")
+	case "providers":
+		return runPluginsValues(args, stdout, stderr, "providers")
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, `clawdbot plugins - inspect bundled extension manifests
+
+Usage:
+  clawdbot plugins list [--query <text>] [--kind <kind>] [--channel <name>] [--provider <name>] [--json]
+  clawdbot plugins show <id-or-name> [--json]
+  clawdbot plugins kinds [--json]
+  clawdbot plugins channels [--json]
+  clawdbot plugins providers [--json]
+
+This command is discovery-only while extension execution remains in the
+TypeScript runtime.
+`)
+		return exitOK
+	default:
+		fmt.Fprintf(stderr, "unknown plugins subcommand %q\n", mode)
+		return exitUsage
+	}
+}
+
+func runPluginsList(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("plugins list", stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	root := fs.String("root", "", "repository root")
+	query := fs.String("query", "", "filter by query")
+	kind := fs.String("kind", "", "filter by exact kind")
+	channel := fs.String("channel", "", "filter by channel")
+	provider := fs.String("provider", "", "filter by provider")
+	limit := fs.Int("limit", 80, "maximum rows to print")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	catalog, err := loadExtensionsCatalog(*root)
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	list := extensionspkg.Filter(catalog, *query, *kind, *channel, *provider)
+	if *jsonOut {
+		return writeJSON(stdout, struct {
+			Root           string                     `json:"root"`
+			ExtensionsDir  string                     `json:"extensionsDir"`
+			ExtensionCount int                        `json:"extensionCount"`
+			Extensions     []extensionspkg.Extension  `json:"extensions"`
+			Kinds          []string                   `json:"kinds"`
+			Channels       []string                   `json:"channels"`
+			Providers      []string                   `json:"providers"`
+			Diagnostics    []extensionspkg.Diagnostic `json:"diagnostics,omitempty"`
+		}{
+			Root:           catalog.Root,
+			ExtensionsDir:  catalog.ExtensionsDir,
+			ExtensionCount: len(list),
+			Extensions:     list,
+			Kinds:          catalog.Kinds,
+			Channels:       catalog.Channels,
+			Providers:      catalog.Providers,
+			Diagnostics:    catalog.Diagnostics,
+		})
+	}
+	fmt.Fprintf(stdout, "Plugins: %d", len(list))
+	if *query != "" {
+		fmt.Fprintf(stdout, " matching %q", *query)
+	}
+	if *kind != "" {
+		fmt.Fprintf(stdout, " kind %q", *kind)
+	}
+	if *channel != "" {
+		fmt.Fprintf(stdout, " channel %q", *channel)
+	}
+	if *provider != "" {
+		fmt.Fprintf(stdout, " provider %q", *provider)
+	}
+	fmt.Fprintln(stdout)
+	max := *limit
+	if max <= 0 || max > len(list) {
+		max = len(list)
+	}
+	for _, extension := range list[:max] {
+		fmt.Fprintf(stdout, "%-28s %-12s %s\n", extension.ID, extension.Kind, extension.Description)
+	}
+	if max < len(list) {
+		fmt.Fprintf(stdout, "... %d more\n", len(list)-max)
+	}
+	if len(catalog.Diagnostics) > 0 {
+		fmt.Fprintf(stdout, "Diagnostics: %d\n", len(catalog.Diagnostics))
+		for _, diagnostic := range catalog.Diagnostics {
+			fmt.Fprintf(stdout, "  [%s] %s\n", diagnostic.Kind, diagnostic.Message)
+		}
+	}
+	return exitOK
+}
+
+func runPluginsShow(args []string, stdout io.Writer, stderr io.Writer) int {
+	fs := newFlagSet("plugins show", stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	root := fs.String("root", "", "repository root")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprintln(stderr, "plugins show requires an id or name")
+		return exitUsage
+	}
+	catalog, err := loadExtensionsCatalog(*root)
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	extension, ok := extensionspkg.Find(catalog, fs.Arg(0))
+	if !ok {
+		fmt.Fprintf(stderr, "plugin %q not found\n", fs.Arg(0))
+		return exitError
+	}
+	if *jsonOut {
+		return writeJSON(stdout, extension)
+	}
+	fmt.Fprintf(stdout, "Plugin: %s\n", extension.Name)
+	fmt.Fprintf(stdout, "ID: %s\n", extension.ID)
+	fmt.Fprintf(stdout, "Kind: %s\n", extension.Kind)
+	if extension.Version != "" {
+		fmt.Fprintf(stdout, "Version: %s\n", extension.Version)
+	}
+	if extension.Description != "" {
+		fmt.Fprintf(stdout, "Description: %s\n", extension.Description)
+	}
+	if len(extension.Channels) > 0 {
+		fmt.Fprintf(stdout, "Channels: %s\n", strings.Join(extension.Channels, ", "))
+	}
+	if len(extension.Providers) > 0 {
+		fmt.Fprintf(stdout, "Providers: %s\n", strings.Join(extension.Providers, ", "))
+	}
+	if len(extension.SkillPaths) > 0 {
+		fmt.Fprintf(stdout, "Skill paths: %s\n", strings.Join(extension.SkillPaths, ", "))
+	}
+	if extension.PackageName != "" {
+		fmt.Fprintf(stdout, "Package: %s\n", extension.PackageName)
+	}
+	fmt.Fprintf(stdout, "Path: %s\n", extension.ManifestPath)
+	return exitOK
+}
+
+func runPluginsValues(args []string, stdout io.Writer, stderr io.Writer, valueType string) int {
+	fs := newFlagSet("plugins "+valueType, stderr)
+	jsonOut := fs.Bool("json", false, "emit JSON")
+	root := fs.String("root", "", "repository root")
+	if err := fs.Parse(args); err != nil {
+		return exitUsage
+	}
+	catalog, err := loadExtensionsCatalog(*root)
+	if err != nil {
+		return writeError(stderr, err)
+	}
+	var values []string
+	switch valueType {
+	case "kinds":
+		values = catalog.Kinds
+	case "channels":
+		values = catalog.Channels
+	case "providers":
+		values = catalog.Providers
+	default:
+		return writeError(stderr, fmt.Errorf("unknown plugin value type %q", valueType))
+	}
+	if *jsonOut {
+		return writeJSON(stdout, values)
+	}
+	for _, value := range values {
+		fmt.Fprintln(stdout, value)
 	}
 	return exitOK
 }
@@ -511,6 +847,22 @@ func scanFromRoot(root string) (repo.Snapshot, error) {
 		return repo.Snapshot{}, err
 	}
 	return repo.Scan(resolvedRoot, repo.Options{})
+}
+
+func loadSkillsCatalog(root string) (skillspkg.Catalog, error) {
+	resolvedRoot, err := resolveRoot(root)
+	if err != nil {
+		return skillspkg.Catalog{}, err
+	}
+	return skillspkg.Load(skillspkg.LoadOptions{Root: resolvedRoot})
+}
+
+func loadExtensionsCatalog(root string) (extensionspkg.Catalog, error) {
+	resolvedRoot, err := resolveRoot(root)
+	if err != nil {
+		return extensionspkg.Catalog{}, err
+	}
+	return extensionspkg.Load(extensionspkg.LoadOptions{Root: resolvedRoot})
 }
 
 func resolveRoot(root string) (string, error) {

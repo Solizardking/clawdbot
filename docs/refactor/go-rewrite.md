@@ -15,10 +15,12 @@ Clawdbot is being ported to Go incrementally. The current production CLI and gat
 The first Go slice lives at the repository root:
 
 - `cmd/clawdbot` - Go entry point.
-- `internal/clawdbot/cli` - command dispatch, status, health, gateway, doctor, and repository inspection commands.
+- `internal/clawdbot/cli` - command dispatch, status, health, gateway, skills, plugins, doctor, and repository inspection commands.
 - `internal/clawdbot/config` - config path resolution, defaults, env overrides, onboarding writes, and redaction.
+- `internal/clawdbot/extensions` - bundled extension manifest loading, filtering, and lookup.
 - `internal/clawdbot/gateway` - HTTP health/control-plane server skeleton.
 - `internal/clawdbot/repo` - deterministic repository scanning, repo map rendering, and search.
+- `internal/clawdbot/skills` - bundled skill catalog loading, filtering, and lookup.
 - `internal/clawdbot/version` - build metadata injected by `Makefile`.
 - `go.mod` - root Go module.
 - `Makefile` - Go build, test, format, and vet targets.
@@ -31,6 +33,14 @@ go run ./cmd/clawdbot status
 go run ./cmd/clawdbot health
 go run ./cmd/clawdbot gateway status
 go run ./cmd/clawdbot gateway run
+go run ./cmd/clawdbot skills list
+go run ./cmd/clawdbot skills show github
+go run ./cmd/clawdbot skills categories
+go run ./cmd/clawdbot plugins list
+go run ./cmd/clawdbot plugins show telegram
+go run ./cmd/clawdbot plugins kinds
+go run ./cmd/clawdbot plugins channels
+go run ./cmd/clawdbot plugins providers
 go run ./cmd/clawdbot onboard --dry-run
 go run ./cmd/clawdbot config path
 go run ./cmd/clawdbot config show
@@ -39,7 +49,7 @@ go run ./cmd/clawdbot repo-info
 go run ./cmd/clawdbot repo-map
 ```
 
-Commands such as `agent`, `message`, `channels`, `plugins`, and `skills` remain owned by the TypeScript runtime until they are intentionally ported. The Go gateway is currently an HTTP health/control-plane skeleton, not yet the full WebSocket session gateway.
+Commands such as `agent`, `message`, and `channels` remain owned by the TypeScript runtime until they are intentionally ported. The Go `plugins` command is discovery-only; loading and executing extension code still remains in the TypeScript runtime. The Go gateway is currently an HTTP health/control-plane skeleton, not yet the full WebSocket session gateway.
 
 The Go gateway exposes:
 
@@ -48,6 +58,10 @@ The Go gateway exposes:
 - `/api/status`
 - `/api/config`
 - `/api/repo`
+- `/api/skills`
+- `/api/skills/{slug}`
+- `/api/plugins`
+- `/api/plugins/{id}`
 
 The Go config path matches the current Clawdbot contract:
 

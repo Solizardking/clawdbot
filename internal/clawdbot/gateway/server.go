@@ -11,7 +11,9 @@ import (
 	"time"
 
 	cfgpkg "github.com/clawdbot/clawdbot/internal/clawdbot/config"
+	extensionspkg "github.com/clawdbot/clawdbot/internal/clawdbot/extensions"
 	"github.com/clawdbot/clawdbot/internal/clawdbot/repo"
+	skillspkg "github.com/clawdbot/clawdbot/internal/clawdbot/skills"
 )
 
 type Options struct {
@@ -43,6 +45,8 @@ type Status struct {
 	Workspace  string        `json:"workspace"`
 	Runtime    RuntimeStatus `json:"runtime"`
 	Channels   ChannelStatus `json:"channels"`
+	Skills     SkillsStatus  `json:"skills"`
+	Plugins    PluginsStatus `json:"plugins"`
 	Repository *repo.Info    `json:"repository,omitempty"`
 }
 
@@ -67,6 +71,18 @@ type ChannelStatus struct {
 	Signal   bool `json:"signal"`
 	IMessage bool `json:"imessage"`
 	WhatsApp bool `json:"whatsapp"`
+}
+
+type SkillsStatus struct {
+	Count      int      `json:"count"`
+	Categories []string `json:"categories,omitempty"`
+}
+
+type PluginsStatus struct {
+	Count     int      `json:"count"`
+	Kinds     []string `json:"kinds,omitempty"`
+	Channels  []string `json:"channels,omitempty"`
+	Providers []string `json:"providers,omitempty"`
 }
 
 func New(options Options) *Server {
@@ -155,6 +171,19 @@ func (s *Server) Status(includeRepo bool) Status {
 			status.Repository = &info
 		}
 	}
+	if strings.TrimSpace(s.options.Root) != "" {
+		if catalog, err := skillspkg.Load(skillspkg.LoadOptions{Root: s.options.Root}); err == nil {
+			status.Skills = SkillsStatus{Count: catalog.SkillCount, Categories: catalog.Categories}
+		}
+		if catalog, err := extensionspkg.Load(extensionspkg.LoadOptions{Root: s.options.Root}); err == nil {
+			status.Plugins = PluginsStatus{
+				Count:     catalog.ExtensionCount,
+				Kinds:     catalog.Kinds,
+				Channels:  catalog.Channels,
+				Providers: catalog.Providers,
+			}
+		}
+	}
 	return status
 }
 
@@ -174,6 +203,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("/api/status", s.handleStatus)
 	mux.HandleFunc("/api/config", s.handleConfig)
 	mux.HandleFunc("/api/repo", s.handleRepo)
+	mux.HandleFunc("/api/skills", s.handleSkills)
+	mux.HandleFunc("/api/skills/", s.handleSkill)
+	mux.HandleFunc("/api/plugins", s.handlePlugins)
+	mux.HandleFunc("/api/plugins/", s.handlePlugin)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -226,6 +259,106 @@ func (s *Server) handleRepo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, repo.Analyze(snapshot))
+}
+
+func (s *Server) handleSkills(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w)
+		return
+	}
+	catalog, err := s.loadSkills()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	query := r.URL.Query().Get("query")
+	category := r.URL.Query().Get("category")
+	if query != "" || category != "" {
+		writeJSON(w, skillspkg.Filter(catalog, query, category))
+		return
+	}
+	writeJSON(w, catalog)
+}
+
+func (s *Server) handleSkill(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w)
+		return
+	}
+	key := strings.TrimPrefix(r.URL.Path, "/api/skills/")
+	if strings.TrimSpace(key) == "" {
+		http.NotFound(w, r)
+		return
+	}
+	catalog, err := s.loadSkills()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	skill, ok := skillspkg.Find(catalog, key)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	writeJSON(w, skill)
+}
+
+func (s *Server) handlePlugins(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w)
+		return
+	}
+	catalog, err := s.loadExtensions()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	query := r.URL.Query().Get("query")
+	kind := r.URL.Query().Get("kind")
+	channel := r.URL.Query().Get("channel")
+	provider := r.URL.Query().Get("provider")
+	if query != "" || kind != "" || channel != "" || provider != "" {
+		writeJSON(w, extensionspkg.Filter(catalog, query, kind, channel, provider))
+		return
+	}
+	writeJSON(w, catalog)
+}
+
+func (s *Server) handlePlugin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w)
+		return
+	}
+	key := strings.TrimPrefix(r.URL.Path, "/api/plugins/")
+	if strings.TrimSpace(key) == "" {
+		http.NotFound(w, r)
+		return
+	}
+	catalog, err := s.loadExtensions()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	extension, ok := extensionspkg.Find(catalog, key)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	writeJSON(w, extension)
+}
+
+func (s *Server) loadSkills() (skillspkg.Catalog, error) {
+	if strings.TrimSpace(s.options.Root) == "" {
+		return skillspkg.Catalog{}, fmt.Errorf("repository root not configured")
+	}
+	return skillspkg.Load(skillspkg.LoadOptions{Root: s.options.Root})
+}
+
+func (s *Server) loadExtensions() (extensionspkg.Catalog, error) {
+	if strings.TrimSpace(s.options.Root) == "" {
+		return extensionspkg.Catalog{}, fmt.Errorf("repository root not configured")
+	}
+	return extensionspkg.Load(extensionspkg.LoadOptions{Root: s.options.Root})
 }
 
 func writeJSON(w http.ResponseWriter, value any) {
