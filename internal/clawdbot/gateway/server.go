@@ -36,14 +36,14 @@ type Health struct {
 }
 
 type Status struct {
-	Health     Health         `json:"health"`
-	Gateway    GatewayStatus  `json:"gateway"`
-	ConfigPath string         `json:"configPath"`
-	StateDir   string         `json:"stateDir"`
-	Workspace  string         `json:"workspace"`
-	Runtime    RuntimeStatus  `json:"runtime"`
-	Channels   ChannelStatus  `json:"channels"`
-	Repository *repo.Info     `json:"repository,omitempty"`
+	Health     Health        `json:"health"`
+	Gateway    GatewayStatus `json:"gateway"`
+	ConfigPath string        `json:"configPath"`
+	StateDir   string        `json:"stateDir"`
+	Workspace  string        `json:"workspace"`
+	Runtime    RuntimeStatus `json:"runtime"`
+	Channels   ChannelStatus `json:"channels"`
+	Repository *repo.Info    `json:"repository,omitempty"`
 }
 
 type GatewayStatus struct {

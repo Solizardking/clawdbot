@@ -69,6 +69,38 @@ func TestRunOnboardDryRun(t *testing.T) {
 	}
 }
 
+func TestRunHealth(t *testing.T) {
+	state := t.TempDir()
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"health", "--state-dir", state}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+	out := stdout.String()
+	for _, want := range []string{"Status: ok", "Agent: clawdbot-go", "Gateway: 127.0.0.1:18789"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("health output missing %q: %s", want, out)
+		}
+	}
+}
+
+func TestRunGatewayStatus(t *testing.T) {
+	state := t.TempDir()
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"gateway", "status", "--state-dir", state}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+	out := stdout.String()
+	for _, want := range []string{"Gateway: 127.0.0.1:18789", "Endpoints:"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("gateway status output missing %q: %s", want, out)
+		}
+	}
+}
+
 func TestRunOnboardCreatesConfig(t *testing.T) {
 	state := t.TempDir()
 	var stdout bytes.Buffer
