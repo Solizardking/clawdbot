@@ -1,0 +1,48 @@
+packages:
+  - .
+  - ui
+  - extensions/*
+
+useNodeVersion: 22.14.0
+nodeVersion: 22.14.0
+engineStrict: true
+
+# Workspace-level pnpm policy. Keep this here rather than only in package.json,
+# because newer pnpm releases enforce several trust settings from the workspace
+# manifest during fresh installs.
+minimumReleaseAge: 2880
+minimumReleaseAgeExclude:
+  - "@solana/codecs-numbers"
+resolutionMode: highest
+
+# Baileys currently resolves libsignal from a pinned tarball URL. pnpm 11 blocks
+# exotic transitive deps by default, which breaks clean installs for this repo.
+# Re-enable once the upstream dependency moves back to a registry-published
+# libsignal package.
+blockExoticSubdeps: false
+
+onlyBuiltDependencies:
+  - '@whiskeysockets/baileys'
+  - '@lydell/node-pty'
+  - '@matrix-org/matrix-sdk-crypto-nodejs'
+  - authenticate-pam
+  - esbuild
+  - protobufjs
+  - sharp
+
+allowBuilds:
+  "@matrix-org/matrix-sdk-crypto-nodejs": true
+  "@whiskeysockets/baileys": true
+  bigint-buffer: true
+  bufferutil: true
+  clawdbot: true
+  esbuild: true
+  keccak: true
+  node-hid: true
+  node-llama-cpp: true
+  protobufjs: true
+  secp256k1: true
+  sharp: true
+  usb: true
+  utf-8-validate: true
+  workerd: true
