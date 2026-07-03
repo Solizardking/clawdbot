@@ -1,0 +1,35 @@
+{
+  "name": "vibebot",
+  "version": "1.0.0",
+  "description": "Solana VibeBot - Multi-interface trading, launching, and AI agent",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "setup": "./scripts/setup.sh",
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "telegram": "pnpm --filter @vibebot/telegram dev",
+    "cli": "pnpm --filter @vibebot/cli dev",
+    "mobile": "pnpm --filter @vibebot/mobile start",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "clean": "pnpm -r exec rm -rf dist node_modules"
+  },
+  "keywords": [
+    "solana",
+    "telegram",
+    "trading",
+    "ai",
+    "blockchain",
+    "nft",
+    "defi"
+  ],
+  "author": "8bit",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  }
+}
