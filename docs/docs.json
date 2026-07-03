@@ -1071,6 +1071,7 @@
           "testing",
           "scripts",
           "reference/repository-layout",
+          "refactor/go-rewrite",
           "reference/session-management-compaction",
           "reference/rpc",
           "reference/device-models",
