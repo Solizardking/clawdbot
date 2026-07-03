@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible Clawdbot problem.
+title: "Bug: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for filing a focused report. Do not include live tokens, phone numbers, wallet private keys, or real configuration secrets.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Use a minimal sequence of commands or UI actions.
+      placeholder: |
+        1. Run `clawdbot ...`
+        2. Configure ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include OS, Node version, install method, channel, and relevant Clawdbot version.
+      placeholder: |
+        OS:
+        Node:
+        Install method:
+        clawdbot --version:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste the smallest useful log excerpt. Redact secrets and personal identifiers.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed secrets, phone numbers, wallet keys, and live config values.
+          required: true
+        - label: I searched existing issues before opening this one.
+          required: true

@@ -26,7 +26,7 @@ If you want a personal assistant that feels like a terminal-native crypto copilo
 - **Talk to the bot anywhere**: WhatsApp, Telegram, Slack, Discord, Signal, iMessage, Teams, WebChat, plus extension channels.
 - **Run the control plane locally**: gateway, sessions, tools, canvas, browser, nodes, and companion apps.
 - **Trade on Solana**: launch tokens, quote moves, and execute Pump.fun bonding-curve trades from the bot.
-- **Automate the strategy**: point the Pump.fun extension at `HELIUS_RPC_URL` and a mint, then let guarded recurring buys run on schedule.
+- **Automate the strategy**: point the Solana trading path at `HELIUS_RPC_URL` and a mint, then let guarded recurring buys run on schedule.
 - **Hackathon-ready story**: AI agent UX + local infra + Solana execution + autonomous orchestration in one repo.
 
 [Website](https://clawdbot.com) · [Docs](https://docs.clawd.bot) · [Getting Started](https://docs.clawd.bot/start/getting-started) · [Updating](https://docs.clawd.bot/install/updating) · [Showcase](https://docs.clawd.bot/start/showcase) · [FAQ](https://docs.clawd.bot/start/faq) · [Wizard](https://docs.clawd.bot/start/wizard) · [Nix](https://github.com/clawdbot/nix-clawdbot) · [Docker](https://docs.clawd.bot/install/docker) · [Discord](https://discord.gg/clawd)
@@ -70,7 +70,7 @@ PUMPFUN_AUTOTRADER_SKIP_INITIAL_RUN=true
 PUMPFUN_AUTOTRADER_MAX_RUNS=3
 ```
 
-Implementation notes live in [extensions/pumpfun/README.md](./extensions/pumpfun/README.md).
+Implementation notes live in [`src/solana/pumpfun-service.ts`](./src/solana/pumpfun-service.ts) and [`extensions/solana-trading/README.md`](./extensions/solana-trading/README.md).
 
 ## Models (selection + auth)
 
@@ -177,143 +177,75 @@ Run `clawdbot doctor` to surface risky/misconfigured DM policies.
 
 ## Repository Map
 
-This repo is a big crab. Here is the shell map.
+For the full operator-facing map, see [Repository layout](https://docs.clawd.bot/reference/repository-layout).
 
 ### Product and platform cores
 
-- `src/` — the main TypeScript product: CLI, gateway, channels, routing, Solana services, media pipeline, browser control, automation, and runtime internals.
-- `ui/` — the web UI and browser-facing frontend, including `ClawdBrowser`.
-- `dist/` — compiled output from the root TypeScript build. Generated artifact, not the place to author logic.
-- `docs/` — Mintlify docs, architecture notes, onboarding, channels, automation, and platform guides.
-- `assets/` — shared static assets like DMG art, browser assets, and icons.
-- `vendor/` — vendored upstream code, currently including `a2ui`.
+- `src/` - main TypeScript runtime: CLI, gateway, channels, routing, Solana services, media pipeline, browser control, automation, and internals.
+- `ui/` - web control UI and browser-facing frontend, including `ClawdBrowser`.
+- `dist/` - compiled TypeScript output used by the package and runtime. Do not author source changes here.
+- `docs/` - Mintlify docs, architecture notes, onboarding, channels, automation, and platform guides.
+- `assets/` - shared static assets for packaging, branding, browser assets, and icons.
+- `vendor/` - vendored upstream code, currently including `a2ui`.
 
-### Plugins, skills, and extension surface
+### Extensions, skills, and agent surfaces
 
-- `extensions/` — workspace plugins and optional integrations. This is where channel plugins, crypto tools, diagnostics, auth bridges, and the Pump.fun extension live.
-- `skills/` — bundled skill packs and task-specific helpers available to the assistant runtime.
-- `agents/` — additional agent packs, prompts, agent-specific experiments, and subprojects that are not the root runtime.
-- `REALagent/` — role prompt library for specialized operators like CTO, coder, researcher, and product manager agents.
-
-### Solana and trading surfaces
-
-- `pumpfun/` — Pump.fun-specific SDKs, docs, and related repos mirrored into this workspace.
-- `perps/` — perp-oriented integrations, docs, examples, and related trading experiments.
-- `mayhem-mode/` — mayhem-mode runtime/build output and logs for Pump/Token2022-style experiments.
-- `Solana-Os-Go/` — larger Solana OS style subproject with bots, MCP pieces, docs, npm packages, and infra.
-- `solana-ralphy-main/` — Solana-leaning static site/docs bundle with agent-facing material.
-- `vibebot/` — separate Solana/VibeBot workspace with its own packages and service layer.
-- `api/jupiter/` — Jupiter integration workspace.
-- `api/pumpfun/` — Pump.fun API-related materials.
-- `api/cloudflare-agent-api/` — Cloudflare agent API workspace.
-- `api/api-docs-master/` — imported API docs bundle.
-
-### Alternate runtimes and operator paths
-
-- `clawd-agent/` — Python-side agent runtime with Solana helpers, IDLs, token launch helpers, and mini-agent code.
-- `clawd-operator/` — Python orchestration/operator layer with adapters, context, logging, and nested agent pieces.
-- `Framework/` — separate framework workspace with packages, examples, scripts, and dist output.
-- `api/` — umbrella directory for adjacent API workspaces and imported API projects.
+- `extensions/` - workspace plugins and optional integrations, including channel plugins, crypto tools, diagnostics, auth bridges, and Solana trading pieces.
+- `skills/` - bundled skill packs and task-specific helpers available to the assistant runtime.
+- `agents/` - agent catalog, prompts, templates, and agent-specific package material.
+- `clawd-agent/` - Python-side agent runtime with Solana helpers, IDLs, token launch helpers, and mini-agent code.
+- `clawd-operator/` - Python orchestration/operator layer with adapters, context, logging, safety helpers, and nested agent pieces.
+- `vibebot/` - separate Solana/VibeBot workspace with its own packages and service layer.
 
 ### Build, release, and test infrastructure
 
-- `.github/` — GitHub Actions workflows. This now includes CI so the repo proves lint/build/test on GitHub.
-- `scripts/` — build helpers, packaging scripts, changelog tooling, A2UI bundling, test helpers, auth utilities, and release support.
-- `git-hooks/` — repo-managed Git hook scripts.
-- `patches/` — patched dependency artifacts used by pnpm.
-- `test/` — root test harnesses, fixtures, mocks, helper utilities, and integration/e2e cases.
-- `vitest.config.ts` — shared/default Vitest config.
-- `vitest.unit.config.ts` — unit-test focused Vitest config.
-- `vitest.e2e.config.ts` — end-to-end test config.
-- `vitest.gateway.config.ts` — gateway-focused test config.
-- `vitest.extensions.config.ts` — extension/plugin test config.
-- `vitest.live.config.ts` — live/provider-integrated test config.
-- `tsconfig.json` — root TypeScript compiler configuration.
-- `package.json` — root package manifest, scripts, runtime contract, and published file list.
-- `pnpm-workspace.yaml` — workspace boundaries and pnpm policy.
-- `pnpm-lock.yaml` — lockfile.
-- `.npmrc` — pnpm/npm policy and install behavior.
-- `.nvmrc` — expected Node version hint.
+- `.github/` - GitHub Actions, issue templates, and pull request templates.
+- `scripts/` - build helpers, packaging scripts, changelog tooling, A2UI bundling, test helpers, auth utilities, and release support.
+- `git-hooks/` - repo-managed Git hook scripts.
+- `patches/` - patched dependency artifacts used by pnpm.
+- `test/` - root test harnesses, fixtures, mocks, helper utilities, and integration/e2e cases.
+- `vitest*.config.ts` - default, unit, e2e, extension, gateway, and live-provider test configs.
+- `tsconfig.json` - root TypeScript compiler configuration.
+- `package.json` - root package manifest, scripts, runtime contract, dependency contract, and published file list.
+- `pnpm-workspace.yaml` - workspace boundaries and pnpm policy.
+- `pnpm-lock.yaml` - exact dependency lockfile.
+- `.npmrc` and `.nvmrc` - install behavior and Node runtime hints.
 
 ### Containers, packaging, and deploy surfaces
 
-- `Dockerfile` — main container build.
-- `Dockerfile.sandbox` — sandbox-oriented container variant.
-- `Dockerfile.sandbox-browser` — browser-enabled sandbox image.
-- `docker-compose.yml` — local multi-service orchestration.
-- `docker-setup.sh` — Docker bootstrap helper.
-- `appcast.xml` — appcast/update metadata for packaged desktop delivery.
+- `Dockerfile` - default container image for the main app/runtime.
+- `Dockerfile.sandbox` - sandbox-oriented container variant.
+- `Dockerfile.sandbox-browser` - browser-enabled sandbox image.
+- `docker-compose.yml` - local multi-service orchestration.
+- `docker-setup.sh` - Docker bootstrap helper.
+- `appcast.xml` - desktop app update feed metadata.
 
 ### Docs, governance, and repo policy
 
-- `README.md` — the main project pitch and operator guide.
-- `CHANGELOG.md` — release notes and user-facing changes.
-- `CONTRIBUTING.md` — contribution workflow and expectations.
-- `SECURITY.md` — security policy and disclosure guidance.
-- `LICENSE` — MIT license.
-- `AGENTS.md` — repo-specific instructions for coding agents working here.
-- `CLAUDE.md` — additional agent/operator guidance.
-- `docs.acp.md` — ACP-related docs/reference note.
+- `README.md` - main GitHub landing page and source-development overview.
+- `CHANGELOG.md` - release history and user-facing change log.
+- `CONTRIBUTING.md` - contribution workflow and expectations.
+- `SECURITY.md` - vulnerability reporting and security posture guidance.
+- `LICENSE` - MIT license.
+- `AGENTS.md` - repository instructions for coding agents working in this codebase.
+- `CLAUDE.md` - symlink to `AGENTS.md` for Claude-compatible tooling.
+- `docs.acp.md` - ACP-related notes and reference material.
 
-### Secrets, local state, and generated local data
+### Local, secret, and generated paths
 
-- `.env` — local secrets and environment overrides. Do not commit live values.
-- `.logs/` — local logs and runtime traces.
-- `node_modules/` — installed dependencies. Generated, never edit manually.
-- `.gitignore` — ignore policy for secrets, build output, env files, and generated state.
-- `.gitattributes` — Git attributes policy.
+- `.env` - local secrets and environment overrides. Do not commit live values.
+- `node_modules/`, `.clawdbot/`, `sessions/`, `.logs/`, `tmp/`, and coverage output - generated or local runtime state.
+- `dark-ralph/` - local nested checkout with its own Git history; ignored by the main repo unless it is intentionally promoted to a workspace or submodule.
+- `.gitignore` - ignore policy for secrets, generated artifacts, local runtimes, and dependency installs.
+- `.gitattributes` - Git attributes policy.
 
-### Images and brand assets
+### Images and standalone helpers
 
-- `logo3.jpeg` — current neon Solana/crab brand image used in the README.
-- `README-header.png` — legacy README header art.
-
-### Utility scripts and single-file helpers
-
-- `cdp_solana_manager.py` — standalone Solana/CDP management helper in Python.
-- `create_solana_account.py` — standalone Solana account creation helper.
-- `test-pumpfun-launch.mjs` — manual Pump.fun launch test script.
-
-### Top-level project files
-
-- `.env` — local environment file for secrets, RPC endpoints, wallet paths, feature flags, and experimental overrides.
-- `.gitattributes` — Git attributes for line endings and file handling.
-- `.gitignore` — ignore rules for secrets, generated artifacts, local runtimes, and dependency installs.
-- `.npmrc` — npm/pnpm behavior, policy, and install constraints.
-- `.nvmrc` — expected Node runtime hint for local development.
-- `AGENTS.md` — repository instructions for coding agents working in this codebase.
-- `appcast.xml` — desktop app update feed metadata.
-- `CHANGELOG.md` — release history and user-facing change log.
-- `CLAUDE.md` — extra agent/operator notes beyond `AGENTS.md`.
-- `CONTRIBUTING.md` — contributor workflow and conventions.
-- `docker-compose.yml` — local multi-container orchestration entrypoint.
-- `docker-setup.sh` — convenience script for Docker-based setup.
-- `Dockerfile` — default container image for the main app/runtime.
-- `Dockerfile.sandbox` — sandbox image variant.
-- `Dockerfile.sandbox-browser` — sandbox image variant with browser support.
-- `docs.acp.md` — ACP-specific notes/reference material.
-- `LICENSE` — project license.
-- `logo3.jpeg` — current primary brand image used by the README.
-- `package.json` — root scripts, package metadata, publish file list, and dependency contract.
-- `pnpm-lock.yaml` — exact dependency lockfile.
-- `pnpm-workspace.yaml` — monorepo/workspace definition and pnpm-wide policy.
-- `README-header.png` — older README art/header asset.
-- `README.md` — main landing page for GitHub visitors, judges, contributors, and operators.
-- `SECURITY.md` — vulnerability reporting and security posture guidance.
-- `tsconfig.json` — root TypeScript compiler settings.
-- `vitest.config.ts` — default test config.
-- `vitest.e2e.config.ts` — e2e test config.
-- `vitest.extensions.config.ts` — extension/plugin test config.
-- `vitest.gateway.config.ts` — gateway-focused test config.
-- `vitest.live.config.ts` — live integration/provider test config.
-- `vitest.unit.config.ts` — unit-test config split.
-
-### What to treat carefully
-
-- `dist/`, `node_modules/`, `.logs/` — generated or local-runtime output.
-- `.env` — secrets only.
-- `vendor/`, `patches/`, imported workspaces under `pumpfun/`, `api/`, `vibebot/`, `Solana-Os-Go/`, `Framework/` — mixed ownership; check before broad refactors.
-- `clawd-agent/`, `clawd-operator/`, and other nested projects may have their own runtime assumptions and dependency graphs.
+- `logo3.jpeg` - current primary brand image used by the README.
+- `README-header.png` - older README art/header asset.
+- `cdp_solana_manager.py` - standalone Solana/CDP management helper.
+- `create_solana_account.py` - standalone Solana account creation helper.
+- `test-pumpfun-launch.mjs` - manual Pump.fun launch test script.
 
 ## Star History
 

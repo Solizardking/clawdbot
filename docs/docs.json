@@ -610,6 +610,10 @@
       "destination": "/reference/rpc"
     },
     {
+      "source": "/repository-layout",
+      "destination": "/reference/repository-layout"
+    },
+    {
       "source": "/security",
       "destination": "/gateway/security"
     },
@@ -1066,6 +1070,7 @@
         "pages": [
           "testing",
           "scripts",
+          "reference/repository-layout",
           "reference/session-management-compaction",
           "reference/rpc",
           "reference/device-models",
