@@ -55,6 +55,46 @@ func TestRunDoctorReportsMissing(t *testing.T) {
 	}
 }
 
+func TestRunOnboardDryRun(t *testing.T) {
+	state := t.TempDir()
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"onboard", "--dry-run", "--state-dir", state}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+	out := stdout.String()
+	if !strings.Contains(out, filepath.Join(state, "clawdbot.json")) {
+		t.Fatalf("onboard dry-run output=%q", out)
+	}
+}
+
+func TestRunOnboardCreatesConfig(t *testing.T) {
+	state := t.TempDir()
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"onboard", "--state-dir", state}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(state, "clawdbot.json")); err != nil {
+		t.Fatalf("config not created: %v", err)
+	}
+}
+
+func TestRunConfigPath(t *testing.T) {
+	state := t.TempDir()
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	code := Run([]string{"config", "path", "--state-dir", state}, &stdout, &stderr)
+	if code != exitOK {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+	if got := strings.TrimSpace(stdout.String()); got != filepath.Join(state, "clawdbot.json") {
+		t.Fatalf("path=%q", got)
+	}
+}
+
 func writeFile(t *testing.T, root string, rel string, content string) {
 	t.Helper()
 	path := filepath.Join(root, rel)

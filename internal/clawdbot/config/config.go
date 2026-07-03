@@ -24,13 +24,13 @@ type Paths struct {
 }
 
 type Config struct {
-	Agents    AgentsConfig    `json:"agents"`
-	ModelList []ModelEntry    `json:"model_list,omitempty"`
-	Channels  ChannelsConfig  `json:"channels"`
-	Tools     ToolsConfig     `json:"tools"`
-	Gateway   GatewayConfig   `json:"gateway"`
-	Solana    SolanaConfig    `json:"solana"`
-	Strategy  StrategyConfig  `json:"strategy"`
+	Agents    AgentsConfig   `json:"agents"`
+	ModelList []ModelEntry   `json:"model_list,omitempty"`
+	Channels  ChannelsConfig `json:"channels"`
+	Tools     ToolsConfig    `json:"tools"`
+	Gateway   GatewayConfig  `json:"gateway"`
+	Solana    SolanaConfig   `json:"solana"`
+	Strategy  StrategyConfig `json:"strategy"`
 }
 
 type AgentsConfig struct {

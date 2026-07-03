@@ -16,6 +16,7 @@ The first Go slice lives at the repository root:
 
 - `cmd/clawdbot` - Go entry point.
 - `internal/clawdbot/cli` - command dispatch, status, doctor, and repository inspection commands.
+- `internal/clawdbot/config` - config path resolution, defaults, env overrides, onboarding writes, and redaction.
 - `internal/clawdbot/repo` - deterministic repository scanning, repo map rendering, and search.
 - `internal/clawdbot/version` - build metadata injected by `Makefile`.
 - `go.mod` - root Go module.
@@ -26,12 +27,22 @@ The currently ported commands are:
 ```bash
 go run ./cmd/clawdbot version
 go run ./cmd/clawdbot status
+go run ./cmd/clawdbot onboard --dry-run
+go run ./cmd/clawdbot config path
+go run ./cmd/clawdbot config show
 go run ./cmd/clawdbot doctor
 go run ./cmd/clawdbot repo-info
 go run ./cmd/clawdbot repo-map
 ```
 
 Commands such as `agent`, `gateway`, `message`, `channels`, `plugins`, and `skills` remain owned by the TypeScript runtime until they are intentionally ported.
+
+The Go config path matches the current Clawdbot contract:
+
+- default state directory: `~/.clawdbot`;
+- default config file: `~/.clawdbot/clawdbot.json`;
+- override state with `CLAWDBOT_STATE_DIR`;
+- override config directly with `CLAWDBOT_CONFIG_PATH`.
 
 ## Source Influences
 
