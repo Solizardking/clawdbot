@@ -1,0 +1,189 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "notGrouped": "bottom",
+  "groupings": [
+    {
+      "title": "Clawd",
+      "description": "Core ClawdBot, Clawd operator, and agent workflow skills.",
+      "skills": [
+        "solana-clawd",
+        "solana-clawd-agentic-commerce",
+        "clawdex",
+        "clawdhub",
+        "coding-agent",
+        "openclaw-claude-code-skill-main",
+        "swarm-orchestrator",
+        "skill-creator",
+        "session-logs",
+        "model-usage",
+        "tmux"
+      ]
+    },
+    {
+      "title": "Vulcan",
+      "description": "Phoenix perpetuals and Vulcan trading operations.",
+      "skills": [
+        "vulcan-skills-index",
+        "vulcan",
+        "vulcan-quickstart",
+        "vulcan-onboarding",
+        "vulcan-execution-modes",
+        "vulcan-risk-management",
+        "vulcan-error-recovery",
+        "vulcan-trade-execution",
+        "vulcan-lot-size-calculator",
+        "vulcan-tpsl-management",
+        "vulcan-twap-execution",
+        "vulcan-grid-trading",
+        "vulcan-ta-strategy",
+        "vulcan-market-intel",
+        "vulcan-technical-analysis",
+        "vulcan-portfolio-intel",
+        "vulcan-margin-operations",
+        "vulcan-position-management"
+      ]
+    },
+    {
+      "title": "Imperial",
+      "description": "Imperial execution, portfolio, margin, and risk workflows.",
+      "skills": [
+        "imperial-skills-index",
+        "imperial",
+        "imperial-execution-modes",
+        "imperial-market-intel",
+        "imperial-portfolio-intel",
+        "imperial-risk-management",
+        "imperial-trade-execution",
+        "imperial-twap-execution",
+        "imperial-grid-trading",
+        "imperial-position-management",
+        "imperial-margin-operations",
+        "imperial-tpsl-management"
+      ]
+    },
+    {
+      "title": "DFlow",
+      "description": "DFlow spot, prediction market, wallet, and platform workflows.",
+      "skills": [
+        "dflow-docs",
+        "dflow-phantom-connect",
+        "dflow-spot-trading",
+        "dflow-platform-fees",
+        "dflow-proof-kyc",
+        "dflow-kalshi-market-data",
+        "dflow-kalshi-market-scanner",
+        "dflow-kalshi-portfolio",
+        "dflow-kalshi-trading"
+      ]
+    },
+    {
+      "title": "Solana",
+      "description": "Solana development, wallets, verification, and on-chain operations.",
+      "skills": [
+        "solana-dev",
+        "solana-tee",
+        "solana-formal-verification",
+        "phantom-wallet-mcp",
+        "gateway-node-ops",
+        "zkrouter",
+        "oracle",
+        "dex-screener-scanner"
+      ]
+    },
+    {
+      "title": "Pump.fun",
+      "description": "Pump.fun token lifecycle, trading, fees, and analytics.",
+      "skills": [
+        "pumpfun",
+        "pumpfun-launcher",
+        "pumpfun-trading",
+        "pumpfun-analytics",
+        "pumpfun-fees"
+      ]
+    },
+    {
+      "title": "Messaging",
+      "description": "Chat, voice, and messaging channel operations.",
+      "skills": [
+        "discord",
+        "slack",
+        "voice-call",
+        "imsg",
+        "bluebubbles"
+      ]
+    },
+    {
+      "title": "Productivity",
+      "description": "Notes, tasks, accounts, and personal workflow skills.",
+      "skills": [
+        "1password",
+        "apple-notes",
+        "apple-reminders",
+        "bear-notes",
+        "notion",
+        "obsidian",
+        "trello",
+        "things-mac",
+        "summarize",
+        "github"
+      ]
+    },
+    {
+      "title": "Media AI",
+      "description": "Image, audio, video, PDF, and multimodal generation workflows.",
+      "skills": [
+        "openai-image-gen",
+        "nano-banana-pro",
+        "nano-pdf",
+        "openai-whisper",
+        "openai-whisper-api",
+        "sherpa-onnx-tts",
+        "video-frames",
+        "canvas",
+        "gifgrep",
+        "gemini"
+      ]
+    },
+    {
+      "title": "Local Tools",
+      "description": "Mac, desktop, command-line, and device automation skills.",
+      "skills": [
+        "camsnap",
+        "peekaboo",
+        "openhue",
+        "spotify-player",
+        "sonoscli",
+        "gog",
+        "himalaya",
+        "mcporter",
+        "blucli",
+        "eightctl",
+        "ordercli",
+        "wacli",
+        "sag"
+      ]
+    },
+    {
+      "title": "Research",
+      "description": "Research, financial data, places, food, and web intelligence.",
+      "skills": [
+        "financial-analyst",
+        "blogwatcher",
+        "bird",
+        "songsee",
+        "goplaces",
+        "local-places",
+        "food-order",
+        "weather"
+      ]
+    },
+    {
+      "title": "Extensions",
+      "description": "Extension-provided skill packs and specialized runtimes.",
+      "skills": [
+        "prose",
+        "lobster"
+      ]
+    }
+  ]
+}
