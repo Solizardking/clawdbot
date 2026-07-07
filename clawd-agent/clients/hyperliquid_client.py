@@ -7,11 +7,6 @@ import httpx
 import eth_account
 from eth_account.signers.local import LocalAccount
 
-# Import from the Hyperliquid SDK
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../hyperliquid-python-sdk-master'))
-
 from hyperliquid.exchange import Exchange
 from hyperliquid.info import Info
 from hyperliquid.utils import constants
