@@ -9,6 +9,6 @@
     ]
   },
   "dependencies": {
-    "clawdbot": "workspace:*"
+    "clawdbot": "workspace:@x402solana/clawdbot@*"
   }
 }
