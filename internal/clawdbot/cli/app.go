@@ -80,7 +80,7 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 	case "-h", "--help", "help":
 		return runHelp(stdout)
 	case "version", "--version", "-v":
-		fmt.Fprintf(stdout, "clawdbot-go %s\n", version.String())
+		fmt.Fprintf(stdout, "Clawdbot %s (Go preview)\n", version.String())
 		return exitOK
 	case "status":
 		return runStatus(args[1:], stdout, stderr)
