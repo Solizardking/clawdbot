@@ -1,0 +1,8 @@
+name = "clawdbot-lean"
+defaultTargets = ["Clawdbot", "clawdbotBanner"]
+[[lean_lib]]
+name = "Clawdbot"
+roots = ["Clawdbot.Banner"]
+[[lean_exe]]
+name = "clawdbotBanner"
+root = "Main"
