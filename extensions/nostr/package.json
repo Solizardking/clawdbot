@@ -24,7 +24,7 @@
     }
   },
   "dependencies": {
-    "clawdbot": "workspace:*",
+    "clawdbot": "workspace:@x402solana/clawdbot@*",
     "nostr-tools": "^2.19.4",
     "zod": "^4.3.5"
   }

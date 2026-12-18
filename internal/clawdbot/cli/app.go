@@ -113,7 +113,7 @@ func Run(args []string, stdout io.Writer, stderr io.Writer) int {
 }
 
 func runHelp(stdout io.Writer) int {
-	fmt.Fprint(stdout, `clawdbot-go - incremental Go runtime for Clawdbot
+	fmt.Fprint(stdout, `CLAWDBOT - Sovereign Solana Intelligence
 
 Usage:
   clawdbot <command> [flags]

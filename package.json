@@ -1,7 +1,7 @@
 {
-  "name": "clawdbot",
-  "version": "2026.1.22",
-  "description": "WhatsApp gateway CLI (Baileys web) with Pi RPC agent",
+  "name": "@x402solana/clawdbot",
+  "version": "2026.12.18-rc.1",
+  "description": "CLAWDBOT - Sovereign Solana Agent Runtime",
   "type": "module",
   "main": "dist/index.js",
   "exports": {
@@ -161,7 +161,7 @@
     "@sinclair/typebox": "0.34.47",
     "@slack/bolt": "^4.6.0",
     "@slack/web-api": "^7.13.0",
-    "@whiskeysockets/baileys": "7.0.0-rc.9",
+    "@whiskeysockets/baileys": "7.0.0-rc12",
     "ajv": "^8.17.1",
     "body-parser": "^2.2.2",
     "chalk": "^5.6.2",
@@ -273,5 +273,12 @@
       "apps/macos/.build/**",
       "dist/Clawdbot.app/**"
     ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Solizardking/clawdbot.git"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
