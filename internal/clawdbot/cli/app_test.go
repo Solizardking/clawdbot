@@ -9,14 +9,28 @@ import (
 )
 
 func TestRunVersion(t *testing.T) {
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
-	code := Run([]string{"version"}, &stdout, &stderr)
-	if code != exitOK {
-		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	var want string
+	for _, arg := range []string{"version", "--version", "-v"} {
+		var stdout, stderr bytes.Buffer
+		code := Run([]string{arg}, &stdout, &stderr)
+		got := stdout.String()
+		if code != exitOK || stderr.Len() != 0 || !strings.HasPrefix(got, "Clawdbot ") ||
+			!strings.HasSuffix(got, " (Go preview)\n") || strings.Contains(strings.ToLower(got), "mawd") {
+			t.Fatalf("%s: code=%d stdout=%q stderr=%q", arg, code, got, stderr.String())
+		}
+		if want != "" && got != want {
+			t.Fatalf("%s: stdout=%q want=%q", arg, got, want)
+		}
+		want = got
 	}
-	if !strings.Contains(stdout.String(), "clawdbot-go") {
-		t.Fatalf("stdout=%q", stdout.String())
+}
+
+func TestHelpUsesClawdbotBrand(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"--help"}, &stdout, &stderr); code != exitOK ||
+		stderr.Len() != 0 || !strings.HasPrefix(stdout.String(), "CLAWDBOT - Sovereign Solana Intelligence\n") ||
+		strings.Contains(strings.ToLower(stdout.String()), "mawd") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 }
 
