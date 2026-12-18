@@ -1,0 +1,9 @@
+{
+  "name": "@solanaos/clawdbot-lean",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline Clawdbot Lean banner-policy preview, not the agent runtime",
+  "bin": { "clawdbot-lean": "cli.mjs" },
+  "files": ["cli.mjs"],
+  "engines": { "node": ">=22" }
+}
