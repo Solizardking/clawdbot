@@ -12,7 +12,7 @@
     "@privy-io/server-auth": "^1.14.0",
     "@sinclair/typebox": "0.34.47",
     "nanoid": "^5.0.0",
-    "clawdbot": "workspace:*"
+    "clawdbot": "workspace:@x402solana/clawdbot@*"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
