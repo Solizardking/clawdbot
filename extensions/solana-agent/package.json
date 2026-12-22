@@ -16,7 +16,9 @@
     }
   },
   "clawdbot": {
-    "extensions": ["src/plugin.ts"]
+    "extensions": [
+      "src/plugin.ts"
+    ]
   },
   "scripts": {
     "build": "tsc",

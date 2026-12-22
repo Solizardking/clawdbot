@@ -13,6 +13,7 @@ engineStrict: true
 minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
   - "@solana/codecs-numbers"
+  - "@solana/codecs-core@2.3.0"
 resolutionMode: highest
 
 # Baileys currently resolves libsignal from a pinned tarball URL. pnpm 11 blocks
