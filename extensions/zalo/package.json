@@ -28,6 +28,6 @@
   },
   "dependencies": {
     "clawdbot": "workspace:@x402solana/clawdbot@*",
-    "undici": "7.19.0"
+    "undici": "7.30.1"
   }
 }
